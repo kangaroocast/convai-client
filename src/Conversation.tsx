@@ -38,6 +38,19 @@ export default function Conversation({ baseUrl, agentId, onBackgroundChange }: P
     setError(null);
     setStatus("connecting");
 
+    // Explicitly request mic before connecting so we can show a clear message.
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+    } catch {
+      setError(
+        "Microphone access was denied. " +
+          "Click the 🔒 icon in your browser's address bar and allow microphone access, then try again.",
+      );
+      setStatus("error");
+      return;
+    }
+
     try {
       const signedUrl = await getSignedUrl(baseUrl, agentId);
 
