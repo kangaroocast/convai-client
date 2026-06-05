@@ -1,122 +1,115 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useEffect, useRef, useState } from "react";
+import AgentSetup from "./AgentSetup";
+import Conversation from "./Conversation";
 
-function App() {
-  const [count, setCount] = useState(0)
+const STORAGE_KEY_URL = "convai_base_url";
+const STORAGE_KEY_AGENT = "convai_agent_id";
+
+export default function App() {
+  const [baseUrl, setBaseUrl] = useState(
+    () => localStorage.getItem(STORAGE_KEY_URL) ?? "http://localhost:8000",
+  );
+  const [agentId, setAgentId] = useState(
+    () => localStorage.getItem(STORAGE_KEY_AGENT) ?? "",
+  );
+  const [bgColor, setBgColor] = useState<string | null>(null);
+
+  // Persist to localStorage
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_URL, baseUrl);
+  }, [baseUrl]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY_AGENT, agentId);
+  }, [agentId]);
+
+  // Apply background color to body via CSS variable
+  useEffect(() => {
+    if (bgColor) {
+      document.body.style.setProperty("--page-bg", bgColor);
+    } else {
+      document.body.style.removeProperty("--page-bg");
+    }
+  }, [bgColor]);
+
+  function handleAgentCreated(id: string) {
+    setAgentId(id);
+  }
+
+  const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="app">
+      <header>
+        <h1>ConvAI Demo</h1>
+        <span className="badge">@elevenlabs/client</span>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+        {/* URL config */}
+        <div className="field" style={{ flexDirection: "row", alignItems: "center", gap: 6, marginLeft: "auto" }}>
+          <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>
+            Service URL
+          </label>
+          <input
+            ref={inputRef}
+            value={baseUrl}
+            onChange={(e) => setBaseUrl(e.target.value)}
+            style={{
+              background: "var(--surface2)",
+              border: "1px solid var(--border)",
+              borderRadius: 6,
+              color: "var(--text)",
+              padding: "5px 10px",
+              fontSize: 13,
+              fontFamily: "ui-monospace, monospace",
+              outline: "none",
+              width: 240,
+            }}
+            placeholder="http://localhost:8000"
+          />
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+        {/* Agent ID override */}
+        <div className="field" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <label style={{ fontSize: 12, color: "var(--muted)", whiteSpace: "nowrap" }}>
+            Agent ID
+          </label>
+          <input
+            value={agentId}
+            onChange={(e) => setAgentId(e.target.value)}
+            style={{
+              background: "var(--surface2)",
+              border: "1px solid var(--border)",
+              borderRadius: 6,
+              color: "var(--text)",
+              padding: "5px 10px",
+              fontSize: 13,
+              fontFamily: "ui-monospace, monospace",
+              outline: "none",
+              width: 240,
+            }}
+            placeholder="paste or create below"
+          />
+        </div>
+
+        {bgColor && (
+          <button
+            className="btn btn-secondary"
+            style={{ fontSize: 12, padding: "5px 10px" }}
+            onClick={() => setBgColor(null)}
+          >
+            Reset BG
+          </button>
+        )}
+      </header>
+
+      <div className="main-grid">
+        <AgentSetup baseUrl={baseUrl} onAgentCreated={handleAgentCreated} />
+        <Conversation
+          baseUrl={baseUrl}
+          agentId={agentId}
+          onBackgroundChange={setBgColor}
+        />
+      </div>
+    </div>
+  );
 }
-
-export default App
