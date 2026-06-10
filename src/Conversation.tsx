@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Conversation as ElevenLabsConversation } from "@elevenlabs/client";
+import { Conversation as ElevenLabsConversation, VoiceConversation } from "@elevenlabs/client";
 import { getSignedUrl } from "./api";
 import type { TranscriptEntry } from "./types";
 
@@ -11,11 +11,25 @@ interface Props {
 
 type Status = "idle" | "connecting" | "active" | "error";
 
+// Explicitly call play() on every <audio> element the SDK may have appended.
+// Chrome does not reliably honour `audio.autoplay = true` for programmatically
+// assigned MediaStream srcObjects — an explicit play() call from a user-gesture
+// chain is required.
+function resumeAllAudioElements() {
+  document.querySelectorAll("audio").forEach((el) => {
+    if (el.paused) {
+      el.play().catch((err) => {
+        console.warn("[ConvAI] audio.play() failed:", err);
+      });
+    }
+  });
+}
+
 export default function Conversation({ baseUrl, agentId, onBackgroundChange }: Props) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([]);
-  const conversationRef = useRef<ElevenLabsConversation | null>(null);
+  const conversationRef = useRef<VoiceConversation | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll transcript
@@ -72,6 +86,15 @@ export default function Conversation({ baseUrl, agentId, onBackgroundChange }: P
         onConnect: () => {
           setStatus("active");
           addEntry({ role: "event", text: "Connected" });
+          // Chrome does not reliably autoplay <audio> with a MediaStream srcObject.
+          // Force-play every audio element the SDK appended to the DOM.
+          resumeAllAudioElements();
+          // Re-try a second time in case the SDK appends the element slightly after onConnect.
+          setTimeout(resumeAllAudioElements, 200);
+        },
+
+        onDebug: (info: unknown) => {
+          console.log("[ElevenLabs SDK]", JSON.stringify(info));
         },
 
         onDisconnect: () => {
@@ -93,10 +116,13 @@ export default function Conversation({ baseUrl, agentId, onBackgroundChange }: P
         },
 
         onModeChange: ({ mode }: { mode: string }) => {
-          // listening / speaking — could drive a visual indicator; skip for now
-          void mode;
+          addEntry({ role: "event", text: `Mode: ${mode}` });
+          // Mute the microphone while the bot is speaking so the bot's own audio
+          // played through speakers cannot reach the server's Silero VAD and
+          // trigger spurious InterruptionFrames that cut audio mid-word.
+          conversationRef.current?.setMicMuted(mode === "speaking");
         },
-      });
+      }) as VoiceConversation;
 
       conversationRef.current = conv;
     } catch (e) {
@@ -138,7 +164,7 @@ export default function Conversation({ baseUrl, agentId, onBackgroundChange }: P
             <button
               className="btn btn-primary"
               onClick={startConversation}
-              disabled={!agentId || status === "connecting"}
+              disabled={!agentId || (status !== "idle" && status !== "error")}
             >
               Start
             </button>
