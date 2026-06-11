@@ -1,13 +1,25 @@
-/** Thin wrapper around the ConvAI service REST API. */
+import { ElevenLabsClient } from "elevenlabs";
 
 export interface CreatedAgent {
   agent_id: string;
   name: string | null;
 }
 
+// Stable sentinel ID used to identify "this service's RAG" in the knowledge_base locator.
+// The server reads this ID from the stored agent config and routes to searchDatastore.
+const KB_LOCATOR_ID = "kangaroo-rag";
+const KB_LOCATOR_NAME = "Kangaroo Knowledge Base";
+
+function makeClient(baseUrl: string): ElevenLabsClient {
+  return new ElevenLabsClient({
+    apiKey: "not-used",
+    baseUrl: baseUrl.replace(/\/$/, ""),
+  });
+}
+
 /**
- * Creates an agent pre-configured with a `set_background_color` client tool.
- * The tool instructs the LLM to call it whenever the user requests a color change.
+ * Creates an agent via the ElevenLabs SDK, configured with a knowledge base
+ * locator and a set_background_color client tool.
  */
 export async function createAgent(
   baseUrl: string,
@@ -15,16 +27,24 @@ export async function createAgent(
   systemPrompt: string,
   firstMessage: string,
 ): Promise<CreatedAgent> {
-  const url = `${baseUrl.replace(/\/$/, "")}/v1/convai/agents/create`;
+  const client = makeClient(baseUrl);
 
-  const body = {
+  const result = await client.conversationalAi.createAgent({
     name,
-    config: {
+    conversation_config: {
       agent: {
         first_message: firstMessage,
         language: "en",
         prompt: {
           prompt: systemPrompt,
+          knowledge_base: [
+            {
+              type: "file",
+              id: KB_LOCATOR_ID,
+              name: KB_LOCATOR_NAME,
+              usage_mode: "auto",
+            },
+          ],
           tools: [
             {
               type: "client",
@@ -50,38 +70,19 @@ export async function createAgent(
       },
     },
     tags: ["demo"],
-  };
-
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
   });
 
-  if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(`Create agent failed ${resp.status}: ${text}`);
-  }
-
-  return resp.json();
+  return { agent_id: result.agent_id, name: name ?? null };
 }
 
 /**
- * Fetches a signed WebSocket URL for the given agent.
- * The @elevenlabs/client SDK can connect directly to this URL.
+ * Fetches a signed WebSocket URL for the given agent via the ElevenLabs SDK.
  */
 export async function getSignedUrl(
   baseUrl: string,
   agentId: string,
 ): Promise<string> {
-  const url = `${baseUrl.replace(/\/$/, "")}/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(agentId)}`;
-  const resp = await fetch(url);
-
-  if (!resp.ok) {
-    const text = await resp.text();
-    throw new Error(`get-signed-url failed ${resp.status}: ${text}`);
-  }
-
-  const data = await resp.json();
-  return data.signed_url as string;
+  const client = makeClient(baseUrl);
+  const result = await client.conversationalAi.getSignedUrl({ agent_id: agentId });
+  return result.signed_url;
 }
