@@ -117,10 +117,6 @@ export default function Conversation({ baseUrl, agentId, onBackgroundChange }: P
 
         onModeChange: ({ mode }: { mode: string }) => {
           addEntry({ role: "event", text: `Mode: ${mode}` });
-          // Mute the microphone while the bot is speaking so the bot's own audio
-          // played through speakers cannot reach the server's Silero VAD and
-          // trigger spurious InterruptionFrames that cut audio mid-word.
-          conversationRef.current?.setMicMuted(mode === "speaking");
         },
       }) as VoiceConversation;
 
